@@ -1,30 +1,32 @@
 <template>
   <!-- 編年表分頁：像試算表——上面一列（縣市）、左邊三欄（年份、總統、大事）凍結，其他照一般捲動；上面的工具列：顯示什麼、字級、縮放、操作模式 -->
   <div class="pane">
-    <!-- 工具列（Bootstrap 元件、Material Symbols 圖示）：顯示什麼、字級、縮放、滾輪縮放模式／拖曳模式、回到預設 -->
+    <!-- 工具列（Bootstrap 元件、Material Symbols 圖示）：顯示設定收在選單裡、縮放、回到預設 -->
     <ToolBar>
-      <ModeTabs />
-      <div class="tb-grp" role="group" aria-label="格子上顯示什麼">
-        <button v-for="[k, l] in SHOW" :key="k" type="button" class="btn btn-sm btn-tb" :class="{ active: show[k] }" :aria-pressed="show[k]" :title="`顯示${l}`" @click="show[k] = !show[k]">{{ l }}</button>
-      </div>
-      <div class="vr"></div>
-      <div class="tb-grp" role="group" aria-label="字級">
-        <button type="button" class="btn btn-sm btn-tb" title="字小一點" :disabled="fs <= FONTS[0]" @click="fontStep(-1)"><span class="material-symbols-outlined">text_decrease</span></button>
-        <button type="button" class="btn btn-sm btn-tb" title="字大一點" :disabled="fs >= FONTS.at(-1)" @click="fontStep(1)"><span class="material-symbols-outlined">text_increase</span></button>
-      </div>
-      <div class="vr"></div>
+      <!-- 顯示：比較少換的設定收在一個選單裡，每一組有標題 -->
+      <DropMenu label="顯示" icon="tune" title="顯示設定：格子寫什麼、時間方向、字級、操作模式" :width="340">
+        <div class="dm-row"><span>格子</span>
+          <div class="tb-grp" role="group" aria-label="格子上顯示什麼"><button v-for="[k, l] in SHOW" :key="k" type="button" class="btn btn-sm btn-tb" :class="{ active: show[k] }" :aria-pressed="show[k]" :title="`顯示${l}`" @click="show[k] = !show[k]">{{ l }}</button></div>
+        </div>
+        <div class="dm-row"><span>時間</span>
+          <div class="tb-grp" role="radiogroup" aria-label="時間方向"><button v-for="[k, l, tip] in ORDERS" :key="l" type="button" role="radio" class="btn btn-sm btn-tb" :class="{ active: rev === k }" :aria-checked="rev === k" :title="tip" @click="rev = k">{{ l }}</button></div>
+        </div>
+        <div class="dm-row"><span>字級</span>
+          <div class="tb-grp" role="group" aria-label="字級">
+            <button type="button" class="btn btn-sm btn-tb" title="字小一點" :disabled="fs <= FONTS[0]" @click="fontStep(-1)"><span class="material-symbols-outlined">text_decrease</span></button>
+            <button type="button" class="btn btn-sm btn-tb" title="字大一點" :disabled="fs >= FONTS.at(-1)" @click="fontStep(1)"><span class="material-symbols-outlined">text_increase</span></button>
+          </div>
+        </div>
+        <div class="dm-row"><span>操作</span>
+          <div class="tb-grp" role="radiogroup" aria-label="操作模式"><button v-for="[k, l, tip] in OPS" :key="k" type="button" role="radio" class="btn btn-sm btn-tb" :class="{ active: nav === k }" :aria-checked="nav === k" :title="tip" @click="setOp(k)">{{ l }}</button></div>
+        </div>
+      </DropMenu>
       <div class="tb-grp" role="group" aria-label="縮放">
         <button type="button" class="btn btn-sm btn-tb" title="縮小（-）" :disabled="zT <= MIN_Z" @click="zoomStep(-1)"><span class="material-symbols-outlined">zoom_out</span></button>
         <input type="range" class="form-range" :min="-2" :max="2" step="0.01" :value="Math.log2(zT)" aria-label="縮放" @input="zoomTo(2 ** +$event.target.value)" />
         <button type="button" class="btn btn-sm btn-tb" title="放大（+）" :disabled="zT >= MAX_Z" @click="zoomStep(1)"><span class="material-symbols-outlined">zoom_in</span></button>
         <span class="pct">{{ Math.round(z * 100) }}%</span>
       </div>
-      <div class="vr"></div>
-      <!-- 操作模式：二選一。捲動（預設）／滾輪縮放＋拖曳（一按就兩樣都有） -->
-      <div class="tb-grp" role="radiogroup" aria-label="操作模式">
-        <button v-for="[k, l, tip] in OPS" :key="k" type="button" role="radio" class="btn btn-sm btn-tb" :class="{ active: nav === k }" :aria-checked="nav === k" :title="tip" @click="setOp(k)">{{ l }}</button>
-      </div>
-      <div class="vr"></div>
       <button type="button" class="btn btn-sm btn-tb" title="縮放 100%、字級、顯示項目、滾輪縮放模式、拖曳模式都回到預設（0）" :disabled="isDefault" @click="reset"><span class="material-symbols-outlined">restart_alt</span><span class="lbl">回到預設</span></button>
     </ToolBar>
 
@@ -76,9 +78,9 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import TipCard from './TipCard.vue'
-import ModeTabs from './ModeTabs.vue'
+import DropMenu from './DropMenu.vue'
 import ToolBar from './ToolBar.vue'
-import { REV_DEFAULT, rev } from './mode.js'
+import { ORDERS, REV_DEFAULT, rev } from './mode.js'
 import { plain } from './theme.js'
 import { COLOR, MERGED, MERGE_DAY, colorOf, yr, ymd } from './parties.js'
 import { EVS, H, NOW, PRES, RUNS, Y0, Y1, cutsOf, endOf, loadPhotos, photos, presTip, termTags, termTip, termUrl, tipPos, wiki } from './shared.js'

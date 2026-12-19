@@ -14,3 +14,8 @@ window.addEventListener('hashchange', () => (mode.value = fromHash()))
 export const REV_DEFAULT = true
 export const rev = ref(REV_DEFAULT)
 export const ORDERS = [[true, '近到久', '時間由上往下：現在在最上面（預設）'], [false, '久到近', '時間由上往下：最早的在最上面']]
+
+// 下拉選單一次只開一個：打開的那一個把自己的代號放進來，其他看到不是自己就關掉
+export const openMenu = ref(null)
+let menuSeq = 0
+export const menuId = () => ++menuSeq

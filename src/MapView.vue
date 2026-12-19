@@ -2,7 +2,6 @@
   <!-- 地圖分頁：左邊是跟編年表一樣的時間軸（年份、總統、大事），在上面點、拖選一天；右邊的臺灣地圖畫那一天各縣市的首長（顏色＝黨籍） -->
   <div class="pane">
     <ToolBar>
-      <ModeTabs />
       <div class="tb-grp" role="group" aria-label="時間">
         <button type="button" class="btn btn-sm btn-tb" title="上一次首長變動（←）" :disabled="!prevDay" @click="go(prevDay)"><span class="material-symbols-outlined">skip_previous</span></button>
         <button type="button" class="btn btn-sm btn-tb" :class="{ active: playing }" :aria-pressed="playing" title="播放／暫停（空白鍵）" @click="toggle"><span class="material-symbols-outlined">{{ playing ? 'pause' : 'play_arrow' }}</span><span class="lbl">{{ playing ? '暫停' : '播放' }}</span></button>
@@ -10,10 +9,15 @@
         <span class="day">{{ ymd(date) }}</span>
         <button type="button" class="btn btn-sm btn-tb" title="回到現在（資料截止日）" :disabled="date === H.asOf && !playing" @click="go(H.asOf)"><span class="material-symbols-outlined">restart_alt</span><span class="lbl">回到現在</span></button>
       </div>
-      <div class="vr"></div>
-      <div class="tb-grp" role="group" aria-label="地圖上顯示什麼">
-        <button v-for="[k, l] in SHOW" :key="k" type="button" class="btn btn-sm btn-tb" :class="{ active: show[k] }" :aria-pressed="show[k]" :title="`顯示${l}`" @click="show[k] = !show[k]">{{ l }}</button>
-      </div>
+      <!-- 顯示：地圖上寫什麼、時間方向 -->
+      <DropMenu label="顯示" icon="tune" title="顯示設定：地圖上寫什麼、時間方向" :width="320">
+        <div class="dm-row"><span>加上</span>
+          <div class="tb-grp" role="group" aria-label="地圖上顯示什麼"><button v-for="[k, l] in SHOW" :key="k" type="button" class="btn btn-sm btn-tb" :class="{ active: show[k] }" :aria-pressed="show[k]" :title="`顯示${l}`" @click="show[k] = !show[k]">{{ l }}</button></div>
+        </div>
+        <div class="dm-row"><span>時間</span>
+          <div class="tb-grp" role="radiogroup" aria-label="時間方向"><button v-for="[k, l, tip] in ORDERS" :key="l" type="button" role="radio" class="btn btn-sm btn-tb" :class="{ active: rev === k }" :aria-checked="rev === k" :title="tip" @click="rev = k">{{ l }}</button></div>
+        </div>
+      </DropMenu>
     </ToolBar>
 
     <div ref="split" class="split">
@@ -150,9 +154,9 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { geoMercator, geoPath } from 'd3-geo'
 import TipCard from './TipCard.vue'
-import ModeTabs from './ModeTabs.vue'
+import DropMenu from './DropMenu.vue'
 import ToolBar from './ToolBar.vue'
-import { rev } from './mode.js'
+import { ORDERS, rev } from './mode.js'
 import { plain, vacant } from './theme.js'
 import NOW from './data/county-now.json'
 import OLD from './data/county-2010.json'

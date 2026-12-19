@@ -4,7 +4,7 @@
 資料：中文維基百科每個縣市的「XX縣縣長／XX市市長」條目，只取民選的那幾張表
 （「實施地方自治後」「公民直選」「民選縣長」「直轄市時期」等）；官派、院轄市時期（臺北 1967–1994、高雄 1979–1994）、
 代理、暫代不算進比例（編年表照樣列出，標 acting）。條目快取在 data/raw/wiki/（不進 git），重抓刪掉即可。
-讀表後會修正：維基已知筆誤（DATE_FIXES、WIKI_FIXES）、復職列的黨籍（沿用該屆當選時的）、民選與代理日期重疊（截斷民選卸任）、隔日空窗（卸任日寫成就職前一天）。
+讀表後會修正：維基已知筆誤（DATE_FIXES、WIKI_FIXES）、缺列（MISSING_ACTING）、復職列的黨籍（沿用該屆當選時的）、民選與代理日期重疊（截斷民選卸任）、隔日空窗（卸任日寫成就職前一天）。
 
 計算：
 - 黨籍用當選時的（維基寫「無黨籍 → 中國國民黨」就算無黨籍）
@@ -19,16 +19,16 @@
   people: { 維基條目名（沒有條目的用姓名）: { born?, died?（YYYY-MM-DD，只知道年的寫 YYYY）, photo?（條目主圖的縮圖網址） } },
   old: { 合併前的舊縣、舊市（臺中縣、臺中市（合併前）…）: 同上，只算自己那一邊 },
   until（時間軸畫到哪天） }
-terms 裡 2026 選上、還沒就職的（ELECT）：start＝就職日、end＝until、elect: true（驗票中的 recount: true）；不算進比例。現任的 end 改成就職日
+terms 裡 2026 選上、還沒就職的（ELECT）：start＝就職日、end＝until、elect: true；不算進比例。現任的 end 改成就職日
 """
-import json, re, subprocess, time, urllib.parse, urllib.request
+import json, re, subprocess, time, urllib.parse
 from datetime import date, timedelta
 from pathlib import Path
 from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).parent.parent
 RAW = ROOT / 'data/raw/wiki'
-AS_OF = date(2026, 12, 4)  # 「現任」算到這天（比例也只算到這天）
+AS_OF = date(2026, 12, 20)  # 「現任」算到這天（比例也只算到這天）
 UNTIL = date(2030, 12, 25)  # 2026 當選人這一任的任期結束（四年）：編年表、地圖的時間軸畫到這天
 # 期間 → [起, 迄)：全部、1990 年後、1996 年後，和四個十年（年份含頭含尾，例如 1981–1990 ＝ 1981-01-01 到 1991-01-01 前一天）
 PERIODS = {
@@ -65,19 +65,19 @@ COUNTIES = {
 }
 # 合併前兩邊的名字（條目 → 那一邊叫什麼），tooltip 用
 UNIT = {'臺北縣縣長': '臺北縣', '新北市市長': '新北市', '桃園縣縣長': '桃園縣', '桃園市市長': '桃園市', '臺中縣縣長': '臺中縣', '臺南縣縣長': '臺南縣', '高雄縣縣長': '高雄縣'}
-# 2026-11-28 九合一選舉的當選人（中央社 2026-11-30 整理的名單；中選會公告前以媒體報導為準）：2026-12-25 就職。
+# 2026-11-28 九合一選舉的當選人（中選會 2026-12-04 公告；12-18 依雲林、花蓮驗票重行審定，當選人不變）：2026-12-25 就職。
 # 當成一段任期加在每個縣市的最後（就職日 → 任期結束 UNTIL），現任的卸任日改成就職日；還沒就職，不算進比例，網頁上標「當選」。
 # 就職後維基會更新：重抓（刪 data/raw/wiki/）、把 AS_OF 移到就職後，這一段就可以拿掉
-# 縣市 → (姓名, 當選時黨籍, 維基條目, 驗票中)。花蓮（游淑貞自行宣布當選、差不到 400 票）、雲林（差 173 票）在驗票
+# 縣市 → (姓名, 當選時黨籍, 維基條目)
 ELECTION_DAY, INAUGURATION = date(2026, 11, 28), date(2026, 12, 25)
 ELECT = {
     '臺北市': ('蔣萬安', '中國國民黨', '蔣萬安'), '新北市': ('李四川', '中國國民黨', '李四川'), '桃園市': ('張善政', '中國國民黨', '張善政'),
     '臺中市': ('何欣純', '民主進步黨', '何欣純'), '臺南市': ('陳亭妃', '民主進步黨', '陳亭妃'), '高雄市': ('賴瑞隆', '民主進步黨', '賴瑞隆'),
     '基隆市': ('謝國樑', '中國國民黨', '謝國樑'), '新竹市': ('高虹安', '無黨籍', '高虹安'), '新竹縣': ('鄭朝方', '民主進步黨', '鄭朝方'),
     '苗栗縣': ('鍾東錦', '中國國民黨', '鍾東錦'), '彰化縣': ('陳素月', '民主進步黨', '陳素月'), '南投縣': ('許淑華', '中國國民黨', '許淑華 (1975年)'),
-    '雲林縣': ('劉建國', '民主進步黨', '劉建國 (台灣政治人物)', True), '嘉義市': ('王美惠', '民主進步黨', '王美惠'),
+    '雲林縣': ('劉建國', '民主進步黨', '劉建國 (台灣政治人物)'), '嘉義市': ('王美惠', '民主進步黨', '王美惠'),
     '嘉義縣': ('蔡易餘', '民主進步黨', '蔡易餘'), '屏東縣': ('周春米', '民主進步黨', '周春米'), '宜蘭縣': ('林國漳', '民主進步黨', '林國漳'),
-    '花蓮縣': ('游淑貞', '中國國民黨', '游淑貞', True), '臺東縣': ('吳秀華', '中國國民黨', '吳秀華'), '澎湖縣': ('陳振中', '中國國民黨', '陳振中 (澎湖)'),
+    '花蓮縣': ('游淑貞', '中國國民黨', '游淑貞'), '臺東縣': ('吳秀華', '中國國民黨', '吳秀華'), '澎湖縣': ('陳振中', '中國國民黨', '陳振中 (澎湖)'),
     '金門縣': ('陳玉珍', '中國國民黨', '陳玉珍 (政治人物)'), '連江縣': ('王忠銘', '中國國民黨', '王忠銘 (中華民國)'),
 }
 # 黨 → 分類
@@ -106,10 +106,15 @@ DATE_FIXES = {
 }
 # 維基連結修正：(unit, name) → 條目名（None＝不連）
 # 花蓮第 2 任林茂盛（1907–1996）表裡沒連結，整頁的連結會抓到導覽框裡的現任宜蘭代理縣長林茂盛（1967–）
-# 嘉義縣代理縣長金輅（1955，省府委員）表裡沒連結，跟臺南縣代理的金輅是同一人
+# 嘉義縣、臺南縣代理縣長金輅（省府委員）表裡沒連到條目（臺南縣現在只連到本頁錨點），兩人是同一人
 WIKI_FIXES = {
     ('花蓮縣', '林茂盛'): None,
     ('嘉義縣', '金輅'): '金輅',
+    ('臺南縣', '金輅'): '金輅',
+}
+# 維基已知缺列：澎湖縣縣長表把林皆興代理拿掉，只寫在陳光復就任日的附註。新聞：2026-02-17 起代理，表上原本寫 2026-02-18
+MISSING_ACTING = {
+    '澎湖縣': {'name': '林皆興', 'party': 'ind', 'partyName': '無黨籍', 'start': date(2026, 2, 18), 'unit': '澎湖縣', 'acting': True, 'wiki': '林皆興'},
 }
 
 
@@ -117,10 +122,11 @@ def fetch(page):
     f = RAW / f'{page}.json'
     if not f.exists():
         RAW.mkdir(parents=True, exist_ok=True)
-        q = urllib.parse.urlencode({'action': 'parse', 'page': page, 'prop': 'text', 'format': 'json', 'formatversion': 2, 'redirects': 1, 'variant': 'zh-tw'})
-        req = urllib.request.Request(f'https://zh.wikipedia.org/w/api.php?{q}', headers={'User-Agent': UA})
-        f.write_bytes(urllib.request.urlopen(req, timeout=60).read())
-        time.sleep(0.5)
+        # 用 curl：這台的 Python 沒有根憑證，urllib 連 https 會驗證失敗
+        r = api('zh.wikipedia.org', action='parse', page=page, prop='text', redirects=1, variant='zh-tw')
+        if 'parse' not in r:
+            raise SystemExit(f'{page}：維基沒有 parse')
+        f.write_text(json.dumps(r, ensure_ascii=False))
     return json.loads(f.read_text())['parse']['text']
 
 
@@ -427,17 +433,20 @@ def main():
     assert set(ELECT) == set(COUNTIES), set(COUNTIES) ^ set(ELECT)
     counties, old = {}, {}
     parsed = {county: [terms(p, h) for p, h in pages] for county, pages in COUNTIES.items()}
+    for county, miss in MISSING_ACTING.items():
+        ts = parsed[county][0]
+        if not any(t['name'] == miss['name'] and t.get('acting') for t in ts):
+            ts.append({**miss, 'end': AS_OF})
     mark_by([u for units in parsed.values() for u in units])
     for county, pages in COUNTIES.items():
         units = parsed[county]
         allt = fix_terms([t for u in units for t in u])
         # 2026 當選人：現任（卸任日＝AS_OF）做到就職日，接著畫當選人到 UNTIL
-        name, party, wiki, *recount = ELECT[county]
+        name, party, wiki = ELECT[county]
         for t in allt:
             if t['end'] == AS_OF:
                 t['end'] = INAUGURATION
-        allt.append({'name': name, 'party': PARTY_OF[party], 'partyName': party, 'start': INAUGURATION, 'end': UNTIL, 'unit': county, 'wiki': wiki,
-                     'elect': True, **({'recount': True} if recount else {})})
+        allt.append({'name': name, 'party': PARTY_OF[party], 'partyName': party, 'start': INAUGURATION, 'end': UNTIL, 'unit': county, 'wiki': wiki, 'elect': True})
         # 合併的縣市：同一天兩個條目（市、縣）的首長平均；升格前後（臺北縣→新北市）不會同一天都有，自然接起來
         # 先把條目依「合併前的哪一邊」分組：新北、桃園兩個條目是同一邊
         sides = {}
