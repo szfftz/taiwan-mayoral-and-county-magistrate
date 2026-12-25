@@ -19,7 +19,7 @@
   people: { 維基條目名（沒有條目的用姓名）: { born?, died?（YYYY-MM-DD，只知道年的寫 YYYY）, photo?（條目主圖的縮圖網址） } },
   old: { 合併前的舊縣、舊市（臺中縣、臺中市（合併前）…）: 同上，只算自己那一邊 },
   until（時間軸畫到哪天） }
-terms 裡 2026 選上、還沒就職的（ELECT）：start＝就職日、end＝until、elect: true；不算進比例。現任的 end 改成就職日
+現任（維基寫「現任」）這一任畫到 until（2030-12-25，這一任任期結束）；比例只算到 asOf
 """
 import json, re, subprocess, time, urllib.parse
 from datetime import date, timedelta
@@ -28,8 +28,8 @@ from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).parent.parent
 RAW = ROOT / 'data/raw/wiki'
-AS_OF = date(2026, 12, 20)  # 「現任」算到這天（比例也只算到這天）
-UNTIL = date(2030, 12, 25)  # 2026 當選人這一任的任期結束（四年）：編年表、地圖的時間軸畫到這天
+AS_OF = date(2026, 12, 26)  # 「現任」算到這天（比例也只算到這天）
+UNTIL = date(2030, 12, 25)  # 2026 選出的這一任任期結束（四年）：編年表、地圖的時間軸畫到這天
 # 期間 → [起, 迄)：全部、1990 年後、1996 年後，和四個十年（年份含頭含尾，例如 1981–1990 ＝ 1981-01-01 到 1991-01-01 前一天）
 PERIODS = {
     'all': (None, AS_OF), '1990': (date(1990, 1, 1), AS_OF), '1996': (date(1996, 1, 1), AS_OF),
@@ -66,8 +66,7 @@ COUNTIES = {
 # 合併前兩邊的名字（條目 → 那一邊叫什麼），tooltip 用
 UNIT = {'臺北縣縣長': '臺北縣', '新北市市長': '新北市', '桃園縣縣長': '桃園縣', '桃園市市長': '桃園市', '臺中縣縣長': '臺中縣', '臺南縣縣長': '臺南縣', '高雄縣縣長': '高雄縣'}
 # 2026-11-28 九合一選舉的當選人（中選會 2026-12-04 公告；12-18 依雲林、花蓮驗票重行審定，當選人不變）：2026-12-25 就職。
-# 當成一段任期加在每個縣市的最後（就職日 → 任期結束 UNTIL），現任的卸任日改成就職日；還沒就職，不算進比例，網頁上標「當選」。
-# 就職後維基會更新：重抓（刪 data/raw/wiki/）、把 AS_OF 移到就職後，這一段就可以拿掉
+# 維基各縣市條目已寫上這一任（現任）。這裡只拿來核對，不再另外加一段「當選、還沒就職」。
 # 縣市 → (姓名, 當選時黨籍, 維基條目)
 ELECTION_DAY, INAUGURATION = date(2026, 11, 28), date(2026, 12, 25)
 ELECT = {
@@ -112,9 +111,9 @@ WIKI_FIXES = {
     ('嘉義縣', '金輅'): '金輅',
     ('臺南縣', '金輅'): '金輅',
 }
-# 維基已知缺列：澎湖縣縣長表把林皆興代理拿掉，只寫在陳光復就任日的附註。新聞：2026-02-17 起代理，表上原本寫 2026-02-18
+# 維基已知缺列：澎湖縣縣長表沒有林皆興代理，只寫在陳光復列的附註：2026-02-17 至 2026-12-25，副縣長代行
 MISSING_ACTING = {
-    '澎湖縣': {'name': '林皆興', 'party': 'ind', 'partyName': '無黨籍', 'start': date(2026, 2, 18), 'unit': '澎湖縣', 'acting': True, 'wiki': '林皆興'},
+    '澎湖縣': {'name': '林皆興', 'party': 'ind', 'partyName': '無黨籍', 'start': date(2026, 2, 17), 'end': date(2026, 12, 25), 'unit': '澎湖縣', 'acting': True, 'wiki': '林皆興'},
 }
 
 
@@ -298,6 +297,7 @@ def terms(page, heads):
         ti = [i for i, x in enumerate(hdr) if x.startswith(('在任時間', '任期', '就任', '卸任', '任職'))]
         pi = hdr.index('黨籍') if '黨籍' in hdr else None
         ki = next((hdr.index(k) for k in ('任次', '屆次') if k in hdr), None)
+        ji = hdr.index('屆次') if '屆次' in hdr else None
         ni = next(i for i, x in enumerate(hdr) if x.startswith('姓名'))
         for r in g[1:]:
             if len(r) <= max(ti[-1], pi or 0, ni):
@@ -321,7 +321,8 @@ def terms(page, heads):
                         **({'acting': True} if acting else {}), **({'note': note} if note else {}), **({'wiki': links[name]} if name in links else {}),
                         **({'by': True} if not acting and not note and any('補選' in c for c in r) else {}),  # 備註寫了補選
                         # 任次加括號「（8）」＝同一屆停職後復職，不是新的選舉
-                        **({'resumed': True} if ki is not None and re.match(r'^[（(]\d+[）)]$', r[ki]) else {})})
+                        **({'resumed': True} if ki is not None and re.match(r'^[（(]\d+[）)]$', r[ki]) else {}),
+                        **({'termNo': r[ji]} if ji is not None and r[ji] else {})})
     if not any(counted(t) for t in out):
         raise SystemExit(f'{page}：沒有讀到民選首長')
     return out
@@ -338,15 +339,21 @@ def fix_terms(ts):
             if WIKI_FIXES[t['unit'], t['name']]:
                 t['wiki'] = WIKI_FIXES[t['unit'], t['name']]
     # 復職：黨籍沿用這一屆當選時的（維基復職列寫的是復職時的黨籍，例如高虹安當選時民眾黨、復職時無黨籍）
+    # 新竹 2026 列把上一列的（8）用 rowspan 延下來：屆次換了就不是復職
     for t in ts:
-        if t.pop('resumed', False):
-            prev = max((p for p in ts if p['unit'] == t['unit'] and p['name'] == t['name'] and counted(p) and p['start'] < t['start']), key=lambda p: p['start'])
-            t['party'] = prev['party']
-            elected_as = prev['partyName'].split('→')[0].strip()
-            if t['partyName'] != elected_as and not prev['partyName'].endswith(t['partyName']):
-                t['partyName'] = f"{elected_as} → {t['partyName']}"
-            else:
-                t['partyName'] = prev['partyName']
+        if not t.pop('resumed', False):
+            continue
+        prev = max((p for p in ts if p['unit'] == t['unit'] and p['name'] == t['name'] and counted(p) and p['start'] < t['start']), key=lambda p: p['start'])
+        if t.get('termNo') and prev.get('termNo') and t['termNo'] != prev['termNo']:
+            continue
+        t['party'] = prev['party']
+        elected_as = prev['partyName'].split('→')[0].strip()
+        if t['partyName'] != elected_as and not prev['partyName'].endswith(t['partyName']):
+            t['partyName'] = f"{elected_as} → {t['partyName']}"
+        else:
+            t['partyName'] = prev['partyName']
+    for t in ts:
+        t.pop('termNo', None)
     by_unit = {}
     for t in ts:
         by_unit.setdefault(t['unit'], []).append(t)
@@ -436,17 +443,19 @@ def main():
     for county, miss in MISSING_ACTING.items():
         ts = parsed[county][0]
         if not any(t['name'] == miss['name'] and t.get('acting') for t in ts):
-            ts.append({**miss, 'end': AS_OF})
+            ts.append({**miss})
     mark_by([u for units in parsed.values() for u in units])
     for county, pages in COUNTIES.items():
         units = parsed[county]
         allt = fix_terms([t for u in units for t in u])
-        # 2026 當選人：現任（卸任日＝AS_OF）做到就職日，接著畫當選人到 UNTIL
+        # 維基現任應是 2026 當選人；這一任畫到 UNTIL（時間軸畫到任期結束），比例仍只算到 AS_OF
         name, party, wiki = ELECT[county]
+        now = [t for t in allt if t['end'] == AS_OF and counted(t)]
+        if len(now) != 1 or now[0]['name'] != name or now[0]['party'] != PARTY_OF[party] or now[0]['start'] != INAUGURATION:
+            raise SystemExit(f'{county}：維基現任對不上當選人 {name}（{party}）：{[(t["name"], t["partyName"], t["start"], t["end"]) for t in now]}')
         for t in allt:
             if t['end'] == AS_OF:
-                t['end'] = INAUGURATION
-        allt.append({'name': name, 'party': PARTY_OF[party], 'partyName': party, 'start': INAUGURATION, 'end': UNTIL, 'unit': county, 'wiki': wiki, 'elect': True})
+                t['end'] = UNTIL
         # 合併的縣市：同一天兩個條目（市、縣）的首長平均；升格前後（臺北縣→新北市）不會同一天都有，自然接起來
         # 先把條目依「合併前的哪一邊」分組：新北、桃園兩個條目是同一邊
         sides = {}

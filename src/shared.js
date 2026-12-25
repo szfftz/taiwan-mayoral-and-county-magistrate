@@ -35,7 +35,7 @@ export const endOf = (t) => (t.start > H.asOf ? ymd(t.end) : !t.end ? '現任' :
 // 點了開的網址：維基條目；表格裡沒連到條目的用名字搜尋
 export const termUrl = (t) => (t.wiki ? wiki(t.wiki) : `https://zh.wikipedia.org/w/index.php?search=${encodeURIComponent(t.name)}`)
 
-// 時間範圍：最早的第一任民選 → H.until（2026 當選人的任期結束：2030-12-25）；位置先算成「年」，畫的時候再乘上每年幾 px。NOW＝資料截止日（今天）
+// 時間範圍：最早的第一任民選 → H.until（這一任任期結束：2030-12-25）；位置先算成「年」，畫的時候再乘上每年幾 px。NOW＝資料截止日（今天）
 export const Y0 = yr(Object.values(H.counties).reduce((m, c) => (c.from < m ? c.from : m), '9999')), Y1 = yr(H.until), NOW = yr(H.asOf)
 // 年（小數）→ 日期
 export function fromYr(v) {

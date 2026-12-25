@@ -60,7 +60,7 @@
         <!-- 格子：一格一人，點了開維基 -->
         <div class="body" :style="{ backgroundSize: `${px}px 100%` }">
           <div v-for="y in ticks" :key="y" class="line" :style="{ top: `${yy(y - Y0) * py}px` }"></div>
-          <!-- 今天（資料截止日）：之後是還沒發生的（現任做到 12-25、當選人的任期） -->
+          <!-- 今天（資料截止日）：之後是這一任還沒過完的任期 -->
           <div class="line today" :title="`今天 ${ymd(H.asOf)}`" :style="{ top: `${yy(NOW - Y0) * py}px` }"></div>
           <div v-for="(b, i) in shown" :key="b.id" class="blk" :class="{ acting: b.t.acting, noted: b.t.note, elect: b.t.elect }" :aria-label="b.tip" :data-i="i" :data-url="b.url"
             :style="{ left: `${b.col * px}px`, width: `${b.span * px - 2}px`, top: `${top(b) * py}px`, height: `${b.h}px`, ...bg(b.color, b.t.wiki, b.t.note) }">

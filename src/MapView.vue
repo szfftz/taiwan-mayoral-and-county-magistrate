@@ -171,7 +171,7 @@ const SHOW = [['unit', '縣市名'], ['name', '市長名'], ['color', '政黨色
 const show = reactive({ unit: true, name: true, color: true, photo: false }) // 照片預設關（跟編年表一樣）
 
 // ── 選到的那一天：tv＝年（小數），date＝日期
-// 一開始在今天（資料截止日）；時間軸畫到 H.until（2026 當選人的任期結束）
+// 一開始在今天（資料截止日）；時間軸畫到 H.until（這一任任期結束）
 const tv = ref(TODAY)
 const date = computed(() => (tv.value === TODAY ? H.asOf : tv.value >= Y1 ? H.until : fromYr(Math.max(Y0, tv.value))))
 const go = (d) => { playing.value = false; tv.value = Math.min(Y1, Math.max(Y0, yr(d))) }
